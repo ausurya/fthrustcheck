@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FThrustCheck — SpaceX Emergency Retro-Thruster Crash Simulator</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2305080e'/%3E%3Cpath d='M16 4l4 10h6l-7 6 3 8-6-5-6 5 3-8-7-6h6z' fill='%2338bdf8'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./css/styles.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Mission Control Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <span class="pulse-dot"></span>
+        </div>
+        <div class="brand-text">
+          <div class="brand-title">FTHRUSTCHECK <span class="brand-sep">//</span> <span class="brand-sub">RETRO-PROPULSIVE AVIATION MITIGATION LAB</span></div>
+          <div class="brand-meta">2016–2026 REAL-WORLD INCIDENT ARCHIVE · 6-DOF RIGID-BODY + TSIOLKOVSKY PROPULSION SIM</div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="sim-pill" id="global-sim-summary">
+          <span class="pill-dot"></span>
+          <span id="global-sim-text">Loading incident telemetry...</span>
+        </div>
+        <button type="button" class="btn btn-primary btn-cta" id="btn-analyze-all">
+          <span class="btn-icon">◈</span> Analyze All 10 Years
+        </button>
+      </div>
+    </header>
+
+    <!-- Main 3-Column Mission Control Workspace -->
+    <main class="workspace">
+      <!-- LEFT PANEL: Crash Archive + Filters + Crash Dossier -->
+      <aside class="panel panel-left">
+        <section class="card filters-card">
+          <div class="card-header">
+            <h2>Incident Archive</h2>
+            <span class="count-badge" id="crash-count-badge">0 / 0</span>
+          </div>
+
+          <div class="filter-controls">
+            <div class="input-group">
+              <input
+                type="search"
+                id="search-input"
+                class="mc-input"
+                placeholder="Search flight, aircraft, location..."
+                autocomplete="off"
+              />
+            </div>
+
+            <div class="filter-row">
+              <select id="category-filter" class="mc-select" aria-label="Filter by category">
+                <option value="all">All Categories</option>
+                <option value="head-on-obstacle">Head-On Obstacle</option>
+                <option value="runway-collision">Runway Collision</option>
+                <option value="mid-air-collision">Mid-Air Collision</option>
+                <option value="cfit-terrain">CFIT Terrain</option>
+                <option value="steep-dive">Steep Dive</option>
+                <option value="approach-stall">Approach Stall</option>
+                <option value="runway-overrun">Runway Overrun</option>
+              </select>
+
+              <select id="year-filter" class="mc-select" aria-label="Filter by year">
+                <option value="all">2016–2026</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="crash-list" id="crash-list" role="listbox" aria-label="Aviation incidents">
+            <!-- Populated dynamically -->
+          </div>
+        </section>
+
+        <!-- Tabbed Crash Dossier -->
+        <section class="card dossier-card">
+          <div class="dossier-tabs" role="tablist">
+            <button type="button" class="tab-btn active" data-tab="overview" role="tab" aria-selected="true">Overview &amp; Route</button>
+            <button type="button" class="tab-btn" data-tab="aircraft" role="tab" aria-selected="false">Aircraft Specs</button>
+            <button type="button" class="tab-btn" data-tab="weather" role="tab" aria-selected="false">Weather</button>
+          </div>
+          <div class="dossier-body" id="dossier-content">
+            <!-- Populated dynamically -->
+          </div>
+        </section>
+      </aside>
+
+      <!-- CENTER PANEL: 3D Three.js Viewport + HUD + Verdict + Playback -->
+      <section class="viewport-column">
+        <div class="viewport-frame">
+          <div id="viewport-canvas" class="viewport-canvas"></div>
+
+          <!-- Top Viewport HUD + Dynamic Verdict Overlay -->
+          <div class="viewport-top-overlay">
+            <div class="viewport-hud-top">
+              <div class="hud-flight-info">
+                <div class="hud-flight-badge" id="hud-category-badge">—</div>
+                <div>
+                  <div class="hud-flight-title" id="hud-flight-title">Select a flight</div>
+                  <div class="hud-flight-sub" id="hud-flight-sub">—</div>
+                </div>
+              </div>
+
+              <div class="hud-controls">
+                <div class="segmented-group" id="camera-switcher" role="group" aria-label="Camera mode">
+                  <button type="button" class="seg-btn active" data-camera="chase">Chase</button>
+                  <button type="button" class="seg-btn" data-camera="headon">Head-On</button>
+                  <button type="button" class="seg-btn" data-camera="side">Side</button>
+                  <button type="button" class="seg-btn" data-camera="orbit">Free Orbit</button>
+                </div>
+
+                <div class="hud-toggles">
+                  <label class="toggle-chip">
+                    <input type="checkbox" id="toggle-ghost" checked />
+                    <span>Ghost Baseline</span>
+                  </label>
+                  <label class="toggle-chip">
+                    <input type="checkbox" id="toggle-trajectories" checked />
+                    <span>Trajectory Paths</span>
+                  </label>
+                  <label class="toggle-chip">
+                    <input type="checkbox" id="toggle-thrusters-visual" checked />
+                    <span>SpaceX Thrusters</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- Dynamic Verdict Banner Overlay -->
+            <div class="verdict-banner" id="verdict-banner">
+              <span class="verdict-badge" id="verdict-badge">—</span>
+              <span class="verdict-text" id="verdict-text">Initializing physics simulation...</span>
+            </div>
+          </div>
+
+          <!-- WebGL fallback / warning overlay -->
+          <div class="viewport-error hidden" id="viewport-error"></div>
+
+          <!-- Bottom Playback Controls -->
+          <div class="playback-bar">
+            <div class="playback-buttons">
+              <button type="button" class="btn btn-icon-only" id="btn-play-pause" title="Play / Pause (Space)" aria-label="Play or Pause">
+                ▶
+              </button>
+              <button type="button" class="btn btn-icon-only" id="btn-reset" title="Reset to t=0 (R)" aria-label="Reset playback">
+                ↺
+              </button>
+              <div class="speed-selector" role="group" aria-label="Playback speed">
+                <button type="button" class="speed-btn" data-speed="0.25">0.25x</button>
+                <button type="button" class="speed-btn" data-speed="0.5">0.5x</button>
+                <button type="button" class="speed-btn active" data-speed="1">1x</button>
+                <button type="button" class="speed-btn" data-speed="2">2x</button>
+              </div>
+            </div>
+
+            <div class="scrubber-wrap">
+              <div class="scrubber-track-container">
+                <input
+                  type="range"
+                  id="time-scrubber"
+                  class="time-scrubber"
+                  min="0"
+                  max="10"
+                  step="0.01"
+                  value="0"
+                  aria-label="Simulation timeline"
+                />
+                <div class="scrubber-markers">
+                  <span class="timeline-marker marker-ignition" id="marker-ignition" title="Thruster Ignition"></span>
+                  <span class="timeline-marker marker-touchdown hidden" id="marker-touchdown" title="Safe Touchdown"></span>
+                  <span class="timeline-marker marker-impact" id="marker-impact" title="Baseline Impact"></span>
+                </div>
+              </div>
+              <div class="scrubber-legend">
+                <span class="legend-item"><i class="dot dot-cyan"></i>Ignition <span id="legend-ignition-t">—</span></span>
+                <span class="legend-item hidden" id="legend-touchdown-item"><i class="dot dot-emerald"></i>Touchdown <span id="legend-touchdown-t">—</span></span>
+                <span class="legend-item"><i class="dot dot-red"></i>Baseline Impact <span id="legend-impact-t">—</span></span>
+              </div>
+            </div>
+
+            <div class="time-readout">
+              <span id="time-current">0.00s</span>
+              <span class="time-sep">/</span>
+              <span id="time-duration">0.00s</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT PANEL: Thruster Configurator + Live Telemetry + Outcome + Charts -->
+      <aside class="panel panel-right">
+        <!-- SpaceX Thruster Configurator -->
+        <section class="card configurator-card">
+          <div class="card-header">
+            <h2>SpaceX Thruster Config</h2>
+            <div class="header-actions">
+              <label class="switch-label" title="Enable/Disable Thrusters">
+                <input type="checkbox" id="cfg-enabled" checked />
+                <span class="switch-slider"></span>
+                <span class="switch-text" id="cfg-enabled-label">ARMED</span>
+              </label>
+              <button type="button" class="btn btn-ghost btn-xs" id="btn-reset-config">Defaults</button>
+            </div>
+          </div>
+
+          <div class="config-body">
+            <div class="control-row">
+              <label for="cfg-thruster-id">Thruster System</label>
+              <select id="cfg-thruster-id" class="mc-select">
+                <option value="superdraco">SuperDraco</option>
+                <option value="merlin1d">Merlin 1D</option>
+                <option value="raptor3">Raptor 3</option>
+                <option value="draco">Draco</option>
+              </select>
+            </div>
+
+            <div class="spec-strip" id="thruster-spec-readout">
+              <!-- Live spec readout populated dynamically -->
+            </div>
+
+            <div class="pod-grid">
+              <div class="slider-control">
+                <div class="slider-head">
+                  <label for="cfg-retro-count">Retro Pods</label>
+                  <span class="val-pill" id="val-retro-count">6</span>
+                </div>
+                <input type="range" id="cfg-retro-count" min="0" max="12" step="1" value="6" />
+              </div>
+
+              <div class="slider-control">
+                <div class="slider-head">
+                  <label for="cfg-ventral-count">Ventral Pods</label>
+                  <span class="val-pill" id="val-ventral-count">4</span>
+                </div>
+                <input type="range" id="cfg-ventral-count" min="0" max="8" step="1" value="4" />
+              </div>
+
+              <div class="slider-control">
+                <div class="slider-head">
+                  <label for="cfg-lateral-count">Lateral Pods</label>
+                  <span class="val-pill" id="val-lateral-count">2</span>
+                </div>
+                <input type="range" id="cfg-lateral-count" min="0" max="4" step="1" value="2" />
+              </div>
+
+              <div class="slider-control">
+                <div class="slider-head">
+                  <label for="cfg-propellant">Propellant Mass</label>
+                  <span class="val-pill" id="val-propellant">2500 kg</span>
+                </div>
+                <input type="range" id="cfg-propellant" min="500" max="12000" step="100" value="2500" />
+              </div>
+
+              <div class="slider-control">
+                <div class="slider-head">
+                  <label for="cfg-trigger-time">Trigger Before Impact</label>
+                  <span class="val-pill" id="val-trigger-time">6.0 s</span>
+                </div>
+                <input type="range" id="cfg-trigger-time" min="1" max="15" step="0.5" value="6.0" />
+              </div>
+
+              <div class="control-row">
+                <label for="cfg-guidance">Guidance Mode</label>
+                <select id="cfg-guidance" class="mc-select">
+                  <option value="auto">Auto (Optimal)</option>
+                  <option value="retro">Retro Only</option>
+                  <option value="retro-ventral">Retro + Ventral</option>
+                  <option value="lateral-evade">Lateral Evade</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="g-limiter-row">
+              <label class="checkbox-inline">
+                <input type="checkbox" id="cfg-g-limiter" checked />
+                <span>G-Limiter</span>
+              </label>
+              <div class="g-slider-wrap">
+                <input type="range" id="cfg-max-g" min="1.5" max="10" step="0.5" value="4.5" aria-label="Max allowed G" />
+                <span class="val-pill" id="val-max-g">4.5 G</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Live Telemetry Cards -->
+        <section class="card telemetry-card">
+          <div class="card-header">
+            <h2>Live Telemetry</h2>
+            <span class="mono-tag" id="telem-time-tag">T = 0.00s</span>
+          </div>
+          <div class="telemetry-grid">
+            <div class="telem-tile">
+              <div class="telem-label">Airspeed</div>
+              <div class="telem-value" id="telem-speed-kt">0 kt</div>
+              <div class="telem-sub" id="telem-speed-ms">0.0 m/s</div>
+            </div>
+            <div class="telem-tile">
+              <div class="telem-label">Altitude AGL</div>
+              <div class="telem-value" id="telem-altitude">0.0 m</div>
+              <div class="telem-sub" id="telem-vspeed">VS 0.0 m/s</div>
+            </div>
+            <div class="telem-tile">
+              <div class="telem-label">Obstacle Dist</div>
+              <div class="telem-value" id="telem-distance">0.0 m</div>
+              <div class="telem-sub" id="telem-collided">Clear</div>
+            </div>
+            <div class="telem-tile">
+              <div class="telem-label">Total G-Load</div>
+              <div class="telem-value" id="telem-gload">1.00 G</div>
+              <div class="telem-sub" id="telem-g-sub">Long 0.00 / Vert 1.00</div>
+            </div>
+            <div class="telem-tile">
+              <div class="telem-label">Propellant Left</div>
+              <div class="telem-value" id="telem-propellant">0 kg</div>
+              <div class="telem-sub" id="telem-propellant-pct">100%</div>
+            </div>
+            <div class="telem-tile">
+              <div class="telem-label">Active Thrust</div>
+              <div class="telem-value" id="telem-thrust">0 kN</div>
+              <div class="telem-sub" id="telem-thrust-sub">Idle</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Outcome Comparison Card -->
+        <section class="card outcome-card">
+          <div class="card-header">
+            <h2>Outcome Comparison</h2>
+            <span class="outcome-badge" id="outcome-card-badge">—</span>
+          </div>
+          <div class="comparison-table">
+            <div class="comp-col-head">Metric</div>
+            <div class="comp-col-head comp-baseline">Baseline</div>
+            <div class="comp-col-head comp-thruster">SpaceX Thrusters</div>
+
+            <div class="comp-label">Impact / Final Speed</div>
+            <div class="comp-val comp-baseline" id="cmp-base-speed">—</div>
+            <div class="comp-val comp-thruster" id="cmp-thr-speed">—</div>
+
+            <div class="comp-label">Peak Decel / G-Load</div>
+            <div class="comp-val comp-baseline" id="cmp-base-g">—</div>
+            <div class="comp-val comp-thruster" id="cmp-thr-g">—</div>
+
+            <div class="comp-label">Clearance / Stopped</div>
+            <div class="comp-val comp-baseline" id="cmp-base-clear">—</div>
+            <div class="comp-val comp-thruster" id="cmp-thr-clear">—</div>
+
+            <div class="comp-label">Delta-V / Propellant</div>
+            <div class="comp-val comp-baseline" id="cmp-base-dv">0 m/s</div>
+            <div class="comp-val comp-thruster" id="cmp-thr-dv">—</div>
+
+            <div class="comp-label">Terminal State</div>
+            <div class="comp-val comp-baseline" id="cmp-base-terminal">—</div>
+            <div class="comp-val comp-thruster" id="cmp-thr-terminal">—</div>
+          </div>
+          <p class="outcome-explanation" id="outcome-explanation">—</p>
+        </section>
+
+        <!-- 2D Telemetry Charts -->
+        <section class="card charts-card">
+          <div class="card-header">
+            <h2>Flight Profile Charts</h2>
+            <div class="chart-legend">
+              <span class="legend-item"><i class="line-dashed-red"></i>Baseline</span>
+              <span class="legend-item"><i class="line-solid-cyan"></i>Thruster</span>
+            </div>
+          </div>
+          <div class="charts-stack">
+            <div class="chart-box">
+              <div class="chart-title">Speed (m/s)</div>
+              <canvas id="chart-speed"></canvas>
+            </div>
+            <div class="chart-box">
+              <div class="chart-title">Total G-Load (G) vs Structural Limit</div>
+              <canvas id="chart-gload"></canvas>
+            </div>
+            <div class="chart-box">
+              <div class="chart-title">Altitude (m)</div>
+              <canvas id="chart-altitude"></canvas>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <!-- 10-Year Batch Analyzer Modal -->
+  <div class="modal-backdrop hidden" id="batch-modal" role="dialog" aria-modal="true" aria-labelledby="batch-modal-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h2 id="batch-modal-title">10-Year Incident Batch Analysis (2016–2026)</h2>
+          <p class="modal-subtitle" id="batch-config-subtitle">Evaluated under active SpaceX thruster configuration</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-icon-only" id="btn-close-modal" aria-label="Close modal">✕</button>
+      </div>
+
+      <div class="batch-kpis" id="batch-kpis">
+        <!-- Populated dynamically -->
+      </div>
+
+      <div class="batch-table-wrap">
+        <table class="batch-table" id="batch-table">
+          <thead>
+            <tr>
+              <th data-sort="flight">Flight</th>
+              <th data-sort="date">Date</th>
+              <th data-sort="category">Category</th>
+              <th data-sort="aircraft">Aircraft</th>
+              <th data-sort="baseSpeed">Base Impact</th>
+              <th data-sort="outcome">Outcome</th>
+              <th data-sort="finalSpeed">Final Speed</th>
+              <th data-sort="peakG">Peak G</th>
+              <th data-sort="clearance">Clearance</th>
+              <th data-sort="propellant">Propellant</th>
+            </tr>
+          </thead>
+          <tbody id="batch-table-body">
+            <!-- Populated dynamically -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
