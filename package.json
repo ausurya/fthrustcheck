@@ -1,0 +1,16 @@
+{
+  "name": "fthrustcheck",
+  "version": "1.0.0",
+  "description": "SpaceX Emergency Retro-Thruster Crash Simulator",
+  "type": "module",
+  "scripts": {
+    "dev": "echo 'Open index.html in your browser or use a local server'",
+    "build": "echo 'No build step required for vanilla JS project'"
+  },
+  "keywords": ["spacex", "simulator", "three.js", "aviation"],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "@vercel/analytics": "^1.3.1"
+  }
+}

@@ -1,9 +1,11 @@
 /**
- * Free Analytics Module for FThrustCheck
- * - Vercel Web Analytics (zero-cost built-in analytics on Vercel; skipped locally to avoid 404s)
+ * Analytics Module for FThrustCheck
+ * - Vercel Web Analytics (official @vercel/analytics package)
  * - Optional Google Analytics 4 (GA4)
  * - Optional Microsoft Clarity
  */
+
+import { inject } from '../node_modules/@vercel/analytics/dist/index.mjs';
 
 export const ANALYTICS_CONFIG = {
   enableVercelAnalytics: true,
@@ -47,15 +49,15 @@ export function initAnalytics() {
 
   const isLocal = isLocalEnvironment();
 
-  // 1. Vercel Web Analytics (only on hosted / non-local origins)
-  if (ANALYTICS_CONFIG.enableVercelAnalytics && !isLocal) {
-    window.va =
-      window.va ||
-      function vaStub() {
-        (window.vaq = window.vaq || []).push(arguments);
-      };
-    injectScript('/_vercel/insights/script.js', { defer: true });
-    vercelActive = true;
+  // 1. Vercel Web Analytics (official @vercel/analytics package)
+  if (ANALYTICS_CONFIG.enableVercelAnalytics) {
+    try {
+      // The inject function automatically handles development vs production mode
+      inject({ mode: isLocal ? 'development' : 'auto' });
+      vercelActive = true;
+    } catch (error) {
+      console.warn('Failed to initialize Vercel Analytics:', error);
+    }
   }
 
   // 2. Optional Google Analytics 4
